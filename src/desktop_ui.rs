@@ -128,11 +128,13 @@ pub fn offer(app: &mut App, ctx: &egui::Context) {
             crate::theme::wrapped_label(ui, Type::Caption, tr!("Start it from the menu like any app, and open .anicraft, .fla and .xfl files by double-clicking them. Only your own data folder changes; Preferences › About removes it again."));
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                let add = egui::Button::new(text(Type::Body, tr!("Add to Menu")).color(T.on_fill).strong()).fill(T.accent).min_size(egui::vec2(110.0, crate::theme::TARGET));
-                if ui.add(add).clicked() {
+                let add_label = tr!("Add to Menu");
+                let add = egui::Button::new(text(Type::Body, add_label).color(T.on_fill).strong()).fill(T.accent).min_size(egui::vec2(110.0, crate::theme::TARGET));
+                if ui.add(add).named(add_label).clicked() {
                     act = Some(true);
                 }
-                if ui.add(egui::Button::new(text(Type::Body, tr!("Not Now"))).min_size(egui::vec2(90.0, crate::theme::TARGET))).clicked() {
+                let not_now_label = tr!("Not Now");
+                if ui.add(egui::Button::new(text(Type::Body, not_now_label)).min_size(egui::vec2(90.0, crate::theme::TARGET))).named(not_now_label).clicked() {
                     act = Some(false);
                 }
             });
@@ -187,7 +189,8 @@ pub fn about(app: &App, ui: &mut egui::Ui, label_w: f32) -> Option<Act> {
         let Some(dir) = dir else { continue };
         form_row(ui, label_w, crate::i18n::t(name), |ui| {
             let there = dir.exists();
-            if ui.add_enabled(there, egui::Button::new(text(Type::Body, tr!("Open")))).on_disabled_hover_text(tr!("Not made yet")).clicked() {
+            let open_label = tr!("Open");
+            if ui.add_enabled(there, egui::Button::new(text(Type::Body, open_label))).named(open_label).on_disabled_hover_text(tr!("Not made yet")).clicked() {
                 act = Some(Act::Open(dir.clone()));
             }
             ui.add(egui::Label::new(crate::theme::text_logical(Type::Path, dir.display().to_string()).color(if there { T.text } else { T.text_faint })).wrap());

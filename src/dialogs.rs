@@ -62,7 +62,8 @@ fn confirm_modal(app: &mut App, ctx: &egui::Context) {
                 decision = Some(false);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(danger_button(&crate::i18n::t_dyn(&p.conf.action))).clicked() {
+                let action_label = crate::i18n::t_dyn(&p.conf.action);
+                if ui.add(danger_button(&action_label)).named(&action_label).clicked() {
                     decision = Some(true);
                 }
             });
@@ -129,11 +130,13 @@ fn close_modal(app: &mut App, ctx: &egui::Context) {
         ui.label(text(Type::Body, tr!("If you don't save, your changes since the last save will be lost.")).color(T.text_dim));
         ui.add_space(12.0);
         ui.horizontal(|ui| {
-            if ui.add(danger_button(tr!("Don't Save"))).clicked() {
+            let discard_label = tr!("Don't Save");
+            if ui.add(danger_button(discard_label)).named(discard_label).clicked() {
                 choice = Some(Choice::Discard);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(text(Type::Body, if several { tr!("Save All") } else { tr!("Save") }).strong().color(T.on_fill)).fill(T.accent).min_size(egui::vec2(96.0, crate::theme::TARGET + 4.0))).clicked() {
+                let save_label = if several { tr!("Save All") } else { tr!("Save") };
+                if ui.add(egui::Button::new(text(Type::Body, save_label).strong().color(T.on_fill)).fill(T.accent).min_size(egui::vec2(96.0, crate::theme::TARGET + 4.0))).named(save_label).clicked() {
                     choice = Some(Choice::Save);
                 }
                 if ui.add(egui::Button::new(tr!("Cancel")).min_size(egui::vec2(96.0, crate::theme::TARGET + 4.0))).clicked() {
@@ -722,7 +725,8 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
                 section(ui, "prefs_safety", Section::Rule, tr!("Safety"), None, |ui| {
                     form_row(ui, LW, tr!("Confirmations"), |ui| {
                         let n = app.skip_confirm.len();
-                        if ui.add_enabled(n > 0, egui::Button::new(text(Type::Body, tr!("Show all again")))).clicked() {
+                        let reset_label = tr!("Show all again");
+                        if ui.add_enabled(n > 0, egui::Button::new(text(Type::Body, reset_label))).named(reset_label).clicked() {
                             reset_confirms = true;
                         }
                         ui.label(text(Type::Caption, trn!("{n} silenced this session", "{n} silenced this session", n)));
@@ -1119,7 +1123,8 @@ fn shortcut_sheet(app: &mut App, ctx: &egui::Context) {
                                         });
                                     }
                                     if capture == Some(KeyCapture { id: a.id, replace: None }) {
-                                        ui.add(egui::Button::new(text(Type::Key, tr!("Press keys…")).color(T.on_fill)).fill(T.accent));
+                                        let press_label = tr!("Press keys…");
+                                        ui.add(egui::Button::new(text(Type::Key, press_label).color(T.on_fill)).fill(T.accent)).named(press_label);
                                     } else if keys.len() < crate::keymap::MAX_KEYS {
                                         let (tip, a11y_name) = if keys.is_empty() {
                                             (tr!("Add a shortcut"), tr!("Add a shortcut for {action}", action = name))

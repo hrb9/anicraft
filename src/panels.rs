@@ -302,7 +302,7 @@ pub fn edit_bar(app: &mut App, ui: &mut egui::Ui) {
                 let label_response = ui.add(
                     egui::Button::new(text(Type::Body, name.clone()).strong())
                         .corner_radius(egui::CornerRadius { nw: T.radius_control, ne: 0, sw: T.radius_control, se: 0 }),
-                );
+                ).named(&name);
 
                 #[cfg(test)]
                 ui.ctx().data_mut(|data| {
