@@ -520,13 +520,16 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
                             if app.themes_dir.is_some() {
                                 ui.add_space(2.0);
                                 ui.horizontal_wrapped(|ui| {
-                                    if ui.button(text(Type::Body, tr!("Open Themes Folder"))).on_hover_text(tr!("Shows the folder your own themes are kept in.")).clicked() {
+                                    let open_label = tr!("Open Themes Folder");
+                                    if ui.button(text(Type::Body, open_label)).named(open_label).on_hover_text(tr!("Shows the folder your own themes are kept in.")).clicked() {
                                         theme_act = Some(ThemeAct::OpenFolder);
                                     }
-                                    if ui.button(text(Type::Body, tr!("Reload"))).on_hover_text(tr!("Reads the themes folder again, so a file you changed shows at once.")).clicked() {
+                                    let reload_label = tr!("Reload");
+                                    if ui.button(text(Type::Body, reload_label)).named(reload_label).on_hover_text(tr!("Reads the themes folder again, so a file you changed shows at once.")).clicked() {
                                         theme_act = Some(ThemeAct::Reload);
                                     }
-                                    if ui.button(text(Type::Body, tr!("Export Current Theme"))).on_hover_text(tr!("Writes the look in use to the themes folder as a file to start your own from.")).clicked() {
+                                    let export_label = tr!("Export Current Theme");
+                                    if ui.button(text(Type::Body, export_label)).named(export_label).on_hover_text(tr!("Writes the look in use to the themes folder as a file to start your own from.")).clicked() {
                                         theme_act = Some(ThemeAct::Export);
                                     }
                                 });

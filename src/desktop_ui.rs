@@ -5,6 +5,7 @@
 //! Where things are kept is `platform::placement`; the menu entry is written by the engine's
 //! `desktop.*` commands, so the CLI and MCP can do the same.
 
+use crate::a11y::Named;
 use crate::app::App;
 use crate::theme::{T, Type, text};
 use serde_json::json;
@@ -205,11 +206,12 @@ pub fn about(app: &App, ui: &mut egui::Ui, label_w: f32) -> Option<Act> {
                 crate::theme::wrapped_label(ui, Type::Body, &state);
                 ui.horizontal(|ui| {
                     if let Some((label, a)) = button
-                        && ui.button(text(Type::Body, label)).clicked()
+                        && ui.button(text(Type::Body, label)).named(label).clicked()
                     {
                         act = Some(a);
                     }
-                    if matches!(d.entry, Entry::Other(..)) && ui.button(text(Type::Body, tr!("Remove"))).clicked() {
+                    let remove_label = tr!("Remove");
+                    if matches!(d.entry, Entry::Other(..)) && ui.button(text(Type::Body, remove_label)).named(remove_label).clicked() {
                         act = Some(Act::Remove);
                     }
                 });
