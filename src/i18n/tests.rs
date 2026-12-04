@@ -419,7 +419,7 @@ fn hebrew_is_offered_when_its_face_is_embedded_and_draws_hebrew() {
 }
 
 #[test]
-fn right_to_left_codes_and_display_bidi_reordering() {
+fn right_to_left_codes_and_epaint_bidi_order() {
     for rtl in ["he", "he-IL", "he-Hebr-IL", "he-x-test", "iw", "iw_IL", "iw_IL.UTF-8", "ar", "fa-IR", "ku-Arab-IQ", "zh-yue-Arab"] {
         assert!(is_rtl_code(rtl), "{rtl}");
     }
@@ -427,12 +427,18 @@ fn right_to_left_codes_and_display_bidi_reordering() {
         assert!(!is_rtl_code(ltr), "{ltr}");
     }
     assert!(!is_rtl());
-    assert_eq!(display_for("Save", false), "Save");
-    assert_eq!(display_for("שמור (Ctrl+S)", true), "(Ctrl+S) רומש");
-    assert_eq!(display_for("שמירה…", true), "…הרימש");
-    assert_eq!(display_for("ערכים -5 עד +12.5", true), "+12.5 דע -5 םיכרע");
-    assert_eq!(display_for("קובץ .anicraft", true), ".anicraft ץבוק");
-    assert_eq!(display_for("שמור\nבטל", true), "רומש\nלטב");
+    let ctx = egui::Context::default();
+    let mut galley = None;
+    ctx.run_ui(egui::RawInput::default(), |ui| {
+        galley = Some(ui.fonts_mut(|f| f.layout_no_wrap("שמירה…".to_owned(), crate::theme::font(crate::theme::Type::Body), egui::Color32::WHITE)));
+    })
+    .textures_delta
+    .clear();
+    let galley = galley.expect("galley laid out");
+    assert_eq!(galley.text(), "שמירה…");
+    let visual_chars: Vec<char> =
+        galley.rows.iter().flat_map(|r| r.visual_order().map(|i| r.glyphs[i].chr)).collect();
+    assert_eq!(visual_chars, vec!['…', 'ה', 'ר', 'י', 'מ', 'ש']);
 }
 
 #[test]

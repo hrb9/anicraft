@@ -241,7 +241,6 @@ dependencies = [
  "craft-automation",
  "craft-control",
  "craft-nightly",
- "craft-text",
  "craft-ui",
  "craft-update",
  "eframe",

@@ -1081,9 +1081,6 @@ pub fn horizontal_row<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R
 /// A menu title with its access key underlined (ADR 0064), as Windows and Linux show it while
 /// Alt is held or the menu bar has the keyboard. `at`: the character (not byte) to underline.
 pub fn access_key_label(s: &str, at: Option<usize>) -> egui::text::LayoutJob {
-    let visual = crate::i18n::display(s);
-    let at = if crate::i18n::is_rtl() { at.and_then(|i| s.chars().nth(i)).and_then(|ch| visual.chars().position(|c| c == ch)) } else { at };
-    let s = visual.as_ref();
     let mut job = egui::text::LayoutJob::default();
     let plain = egui::TextFormat { font_id: font(Type::Body), color: Color32::PLACEHOLDER, ..Default::default() };
     let marked = egui::TextFormat { underline: Stroke::new(1.0, T.text), ..plain.clone() };
@@ -1165,23 +1162,20 @@ impl StyledText for Text {
 
 impl StyledText for &str {
     fn into_styled(self) -> (egui::WidgetText, Option<(Type, Option<Color32>, String)>) {
-        let visual = crate::i18n::display(self).into_owned();
-        (egui::WidgetText::Text(visual), Some((Type::Body, None, self.to_owned())))
+        (egui::WidgetText::Text(self.to_owned()), Some((Type::Body, None, self.to_owned())))
     }
 }
 
 impl StyledText for String {
     fn into_styled(self) -> (egui::WidgetText, Option<(Type, Option<Color32>, String)>) {
-        let visual = crate::i18n::display(&self).into_owned();
-        (egui::WidgetText::Text(visual), Some((Type::Body, None, self)))
+        (egui::WidgetText::Text(self.clone()), Some((Type::Body, None, self)))
     }
 }
 
 impl StyledText for std::borrow::Cow<'_, str> {
     fn into_styled(self) -> (egui::WidgetText, Option<(Type, Option<Color32>, String)>) {
         let logical = self.into_owned();
-        let visual = crate::i18n::display(&logical).into_owned();
-        (egui::WidgetText::Text(visual), Some((Type::Body, None, logical)))
+        (egui::WidgetText::Text(logical.clone()), Some((Type::Body, None, logical)))
     }
 }
 
@@ -1213,13 +1207,12 @@ pub fn text_logical(t: Type, s: impl Into<String>) -> egui::RichText {
     }
 }
 
-/// Text in a role: font, size, colour (and weight for titles and headings). Applies visual RTL
-/// reordering for single-line text when the active UI language is right to left while keeping the
-/// original logical string for accessibility and multi-line wrapping.
+/// Text in a role: font, size, colour (and weight for titles and headings). Keeps logical reading
+/// order (the egui fork handles UAX #9 BiDi in epaint) while carrying the logical string and role
+/// metadata for wrappers.
 pub fn text(t: Type, s: impl Into<String>) -> Text {
     let logical = s.into();
-    let visual = crate::i18n::display(&logical).into_owned();
-    Text { rich: text_logical(t, visual), logical, role: t, color_override: None }
+    Text { rich: text_logical(t, logical.clone()), logical, role: t, color_override: None }
 }
 
 /// Single-line label that displays visual RTL text while keeping the logical string for AccessKit.
@@ -1245,10 +1238,7 @@ pub fn wrapped_label_with_sense(ui: &mut egui::Ui, role: Type, col: Color32, sen
     let line_height = ui.fonts_mut(|f| f.row_height(&font_id));
     let galleys: Vec<std::sync::Arc<egui::Galley>> = lines
         .into_iter()
-        .map(|line| {
-            let visual = crate::i18n::display(&line).into_owned();
-            ui.painter().layout_no_wrap(visual, font_id.clone(), col)
-        })
+        .map(|line| ui.painter().layout_no_wrap(line, font_id.clone(), col))
         .collect();
     let max_w = galleys.iter().map(|g| g.rect.width()).fold(0.0f32, f32::max).min(max_width);
     let total_h = galleys.iter().map(|g| g.rect.height().max(line_height)).sum::<f32>().max(line_height);
@@ -1501,8 +1491,7 @@ pub fn section_with_header<R>(
     let chevron = egui::Rect::from_center_size(pos2(chevron_cx, rect.center().y), vec2(14.0, 14.0));
     let icon = if open { crate::icons::Icon::ChevronDown } else { crate::icons::Icon::ChevronRight };
     crate::icons::paint(p, chevron, icon, if hot { T.text } else { T.text_dim });
-    let visual_title = crate::i18n::display(title).into_owned();
-    let mut job = egui::text::LayoutJob::simple_singleline(visual_title, font(Type::Heading), color(Type::Heading));
+    let mut job = egui::text::LayoutJob::simple_singleline(title.to_owned(), font(Type::Heading), color(Type::Heading));
     if rtl {
         let mut x = rect.right() - pad - 20.0;
         job.wrap = egui::text::TextWrapping::truncate_at_width((x - rect.left() - 4.0).max(0.0));
@@ -1511,7 +1500,7 @@ pub fn section_with_header<R>(
         p.galley(pos2(x - w, rect.center().y - title_g.rect.height() * 0.5), title_g, color(Type::Heading));
         x -= w;
         if let Some(d) = detail {
-            let g = p.layout_no_wrap(crate::i18n::display(d).into_owned(), font(Type::Data), T.text_dim);
+            let g = p.layout_no_wrap(d.to_string(), font(Type::Data), T.text_dim);
             x -= 8.0;
             let dw = g.rect.width();
             p.galley(pos2(x - dw, rect.center().y - g.rect.height() * 0.5), g, T.text_dim);
