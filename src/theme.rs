@@ -1097,40 +1097,52 @@ pub fn access_key_label(s: &str, at: Option<usize>) -> egui::text::LayoutJob {
     job
 }
 
-/// Styled text in a role that preserves its logical reading-order string alongside the
-/// visually reordered `RichText` so accessibility labels and multi-line wrapping never see
-/// pre-reordered characters.
+/// Inline text style modifiers preserved across [`Text`], [`StyledText`], and [`form_note`].
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub struct TextStyle {
+    pub color: Option<Color32>,
+    pub strong: bool,
+    pub italics: bool,
+    pub underline: bool,
+}
+
+/// Styled text in a role that preserves its logical reading-order string alongside its
+/// `RichText` and style modifiers so accessibility labels and multi-line notes never drop
+/// formatting or reading order.
 #[derive(Clone)]
 pub struct Text {
     rich: egui::RichText,
     logical: String,
     role: Type,
-    color_override: Option<Color32>,
+    style: TextStyle,
 }
 
 impl Text {
     /// Override the role colour while preserving the logical string for wrapping and accessibility.
     pub fn color(mut self, c: Color32) -> Self {
         self.rich = self.rich.color(c);
-        self.color_override = Some(c);
+        self.style.color = Some(c);
         self
     }
 
     /// Render the text in bold while preserving the logical string.
     pub fn strong(mut self) -> Self {
         self.rich = self.rich.strong();
+        self.style.strong = true;
         self
     }
 
     /// Render the text in italics while preserving the logical string.
     pub fn italics(mut self) -> Self {
         self.rich = self.rich.italics();
+        self.style.italics = true;
         self
     }
 
     /// Render the text underlined while preserving the logical string.
     pub fn underline(mut self) -> Self {
         self.rich = self.rich.underline();
+        self.style.underline = true;
         self
     }
 
@@ -1147,52 +1159,52 @@ impl From<Text> for egui::WidgetText {
 }
 
 /// Inputs accepted by [`checkbox`], [`radio_value`], [`label`], and [`form_note`], carrying an
-/// optional `(role, color_override, logical_text)` so controls keep logical accessibility names
-/// and multi-line notes wrap logically before per-row visual reordering.
+/// optional `(role, style, logical_text)` so controls keep logical accessibility names and
+/// multi-line notes preserve styling and reading order.
 pub trait StyledText {
-    fn into_styled(self) -> (egui::WidgetText, Option<(Type, Option<Color32>, String)>);
+    fn into_styled(self) -> (egui::WidgetText, Option<(Type, TextStyle, String)>);
 }
 
 impl StyledText for Text {
-    fn into_styled(self) -> (egui::WidgetText, Option<(Type, Option<Color32>, String)>) {
-        let meta = (self.role, self.color_override, self.logical);
+    fn into_styled(self) -> (egui::WidgetText, Option<(Type, TextStyle, String)>) {
+        let meta = (self.role, self.style, self.logical);
         (egui::WidgetText::RichText(std::sync::Arc::new(self.rich)), Some(meta))
     }
 }
 
 impl StyledText for &str {
-    fn into_styled(self) -> (egui::WidgetText, Option<(Type, Option<Color32>, String)>) {
-        (egui::WidgetText::Text(self.to_owned()), Some((Type::Body, None, self.to_owned())))
+    fn into_styled(self) -> (egui::WidgetText, Option<(Type, TextStyle, String)>) {
+        (egui::WidgetText::Text(self.to_owned()), Some((Type::Body, TextStyle::default(), self.to_owned())))
     }
 }
 
 impl StyledText for String {
-    fn into_styled(self) -> (egui::WidgetText, Option<(Type, Option<Color32>, String)>) {
-        (egui::WidgetText::Text(self.clone()), Some((Type::Body, None, self)))
+    fn into_styled(self) -> (egui::WidgetText, Option<(Type, TextStyle, String)>) {
+        (egui::WidgetText::Text(self.clone()), Some((Type::Body, TextStyle::default(), self)))
     }
 }
 
 impl StyledText for std::borrow::Cow<'_, str> {
-    fn into_styled(self) -> (egui::WidgetText, Option<(Type, Option<Color32>, String)>) {
+    fn into_styled(self) -> (egui::WidgetText, Option<(Type, TextStyle, String)>) {
         let logical = self.into_owned();
-        (egui::WidgetText::Text(logical.clone()), Some((Type::Body, None, logical)))
+        (egui::WidgetText::Text(logical.clone()), Some((Type::Body, TextStyle::default(), logical)))
     }
 }
 
 impl StyledText for egui::RichText {
-    fn into_styled(self) -> (egui::WidgetText, Option<(Type, Option<Color32>, String)>) {
+    fn into_styled(self) -> (egui::WidgetText, Option<(Type, TextStyle, String)>) {
         (egui::WidgetText::RichText(std::sync::Arc::new(self)), None)
     }
 }
 
 impl StyledText for egui::WidgetText {
-    fn into_styled(self) -> (egui::WidgetText, Option<(Type, Option<Color32>, String)>) {
+    fn into_styled(self) -> (egui::WidgetText, Option<(Type, TextStyle, String)>) {
         (self, None)
     }
 }
 
 impl StyledText for egui::text::LayoutJob {
-    fn into_styled(self) -> (egui::WidgetText, Option<(Type, Option<Color32>, String)>) {
+    fn into_styled(self) -> (egui::WidgetText, Option<(Type, TextStyle, String)>) {
         (egui::WidgetText::LayoutJob(std::sync::Arc::new(self)), None)
     }
 }
@@ -1207,12 +1219,29 @@ pub fn text_logical(t: Type, s: impl Into<String>) -> egui::RichText {
     }
 }
 
+fn styled_rich_text(role: Type, style: TextStyle, s: impl Into<String>) -> egui::RichText {
+    let mut rt = text_logical(role, s);
+    if let Some(c) = style.color {
+        rt = rt.color(c);
+    }
+    if style.strong {
+        rt = rt.strong();
+    }
+    if style.italics {
+        rt = rt.italics();
+    }
+    if style.underline {
+        rt = rt.underline();
+    }
+    rt
+}
+
 /// Text in a role: font, size, colour (and weight for titles and headings). Keeps logical reading
 /// order (the egui fork handles UAX #9 BiDi in epaint) while carrying the logical string and role
 /// metadata for wrappers.
 pub fn text(t: Type, s: impl Into<String>) -> Text {
     let logical = s.into();
-    Text { rich: text_logical(t, logical.clone()), logical, role: t, color_override: None }
+    Text { rich: text_logical(t, logical.clone()), logical, role: t, style: TextStyle::default() }
 }
 
 /// Single-line label that displays visual RTL text while keeping the logical string for AccessKit.
@@ -1226,19 +1255,25 @@ pub fn label(ui: &mut egui::Ui, text: impl StyledText) -> egui::Response {
     resp
 }
 
-/// Wraps `logical` in logical reading order at the available width, reorders each visual row when
-/// RTL is active, and keeps `logical` on the AccessKit label.
-pub fn wrapped_label_with_sense(ui: &mut egui::Ui, role: Type, col: Color32, sense: egui::Sense, logical: &str) -> egui::Response {
+fn wrapped_label_styled(ui: &mut egui::Ui, role: Type, style: TextStyle, sense: egui::Sense, logical: &str) -> egui::Response {
     if !crate::i18n::is_rtl() {
-        return ui.add(egui::Label::new(text_logical(role, logical).color(col)).sense(sense).wrap());
+        return ui.add(egui::Label::new(styled_rich_text(role, style, logical)).sense(sense).wrap());
     }
     let font_id = font(role);
+    let col = style.color.unwrap_or_else(|| color(role));
     let max_width = ui.available_width().max(1.0);
     let lines = wrap_logical_lines(ui, &font_id, logical, max_width);
     let line_height = ui.fonts_mut(|f| f.row_height(&font_id));
     let galleys: Vec<std::sync::Arc<egui::Galley>> = lines
         .into_iter()
-        .map(|line| ui.painter().layout_no_wrap(line, font_id.clone(), col))
+        .map(|line| {
+            egui::WidgetText::from(styled_rich_text(role, style, line)).into_galley(
+                ui,
+                Some(egui::TextWrapMode::Extend),
+                f32::INFINITY,
+                font_id.clone(),
+            )
+        })
         .collect();
     let max_w = galleys.iter().map(|g| g.rect.width()).fold(0.0f32, f32::max).min(max_width);
     let total_h = galleys.iter().map(|g| g.rect.height().max(line_height)).sum::<f32>().max(line_height);
@@ -1253,6 +1288,12 @@ pub fn wrapped_label_with_sense(ui: &mut egui::Ui, role: Type, col: Color32, sen
         y += h;
     }
     resp
+}
+
+/// Wraps `logical` in logical reading order at the available width, reorders each visual row when
+/// RTL is active, and keeps `logical` on the AccessKit label.
+pub fn wrapped_label_with_sense(ui: &mut egui::Ui, role: Type, col: Color32, sense: egui::Sense, logical: &str) -> egui::Response {
+    wrapped_label_styled(ui, role, TextStyle { color: Some(col), ..Default::default() }, sense, logical)
 }
 
 pub fn wrapped_label(ui: &mut egui::Ui, role: Type, logical: &str) -> egui::Response {
@@ -1411,14 +1452,13 @@ pub fn form_note(ui: &mut egui::Ui, label_w: f32, note: impl StyledText) {
         // A row puts one item spacing between its label column and the controls.
         ui.add_space(label_w + ui.spacing().item_spacing.x);
         match meta {
-            Some((role, color_override, logical)) => {
+            Some((role, style, logical)) => {
                 let effective_role = if matches!(wt, egui::WidgetText::Text(_)) { Type::Caption } else { role };
-                let col = color_override.unwrap_or_else(|| color(effective_role));
                 if effective_role == Type::Path {
                     // Paths keep literal spacing and logical order even when RTL prose wrapping is active.
-                    ui.add(egui::Label::new(text_logical(effective_role, logical).color(col)).wrap());
+                    ui.add(egui::Label::new(styled_rich_text(effective_role, style, logical)).wrap());
                 } else {
-                    wrapped_label_with_sense(ui, effective_role, col, egui::Sense::hover(), &logical);
+                    wrapped_label_styled(ui, effective_role, style, egui::Sense::hover(), &logical);
                 }
             }
             None => {
@@ -1628,10 +1668,49 @@ mod tests {
 
     #[test]
     fn styled_text_preserves_logical_label_and_role_for_wrappers() {
-        let styled = text(Type::Caption, "שלום עולם").color(T.error).strong();
+        let styled = text(Type::Caption, "שלום עולם").color(T.error).strong().italics().underline();
         assert_eq!(styled.logical(), "שלום עולם");
         let (_, meta) = styled.into_styled();
-        assert_eq!(meta, Some((Type::Caption, Some(T.error), "שלום עולם".to_owned())));
+        assert_eq!(
+            meta,
+            Some((Type::Caption, TextStyle { color: Some(T.error), strong: true, italics: true, underline: true }, "שלום עולם".to_owned(),))
+        );
+    }
+
+    #[test]
+    fn form_note_preserves_strong_italics_and_underline_in_ltr_and_rtl() {
+        let prev = crate::i18n::code();
+        for lang in ["en", "he"] {
+            crate::i18n::set_language(lang);
+            let ctx = egui::Context::default();
+            let mut direct_out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let direct: egui::WidgetText = text(Type::Caption, "styled note").strong().italics().underline().into();
+                form_note(ui, FORM_LABEL_DIALOG, direct);
+            });
+            direct_out.textures_delta.clear();
+            let mut styled_out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                form_note(ui, FORM_LABEL_DIALOG, text(Type::Caption, "styled note").strong().italics().underline());
+            });
+            styled_out.textures_delta.clear();
+
+            let first_format = |out: &egui::FullOutput| {
+                out.shapes
+                    .iter()
+                    .find_map(|cs| match &cs.shape {
+                        egui::epaint::Shape::Text(ts) if ts.galley.text().contains("styled note") => {
+                            ts.galley.job.sections.first().map(|s| s.format.clone())
+                        }
+                        _ => None,
+                    })
+                    .unwrap_or_default()
+            };
+            let direct_fmt = first_format(&direct_out);
+            let styled_fmt = first_format(&styled_out);
+            assert!(styled_fmt.italics, "{lang}: form_note dropped italics");
+            assert_ne!(styled_fmt.underline, egui::Stroke::NONE, "{lang}: form_note dropped underline");
+            assert_eq!(styled_fmt, direct_fmt, "{lang}: form_note styling diverged from WidgetText pass-through");
+        }
+        crate::i18n::set_language(prev);
     }
 
     #[test]
